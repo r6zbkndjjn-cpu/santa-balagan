@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;800;900&family=Manrope:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{--o:#FF551C;--bg:#0A0A0A;--c:#141414;--l:#2A2A2A;--t:#F5F5F2;--m:#A3A3A3}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:500 16px Manrope,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;position:relative;background:var(--bg);color:var(--t);font:500 16px Manrope,system-ui,sans-serif}
 #app{max-width:640px;margin:0 auto;padding:20px 20px 48px;display:flex;flex-direction:column;gap:16px}
 h1,h2{font-family:Unbounded,sans-serif;margin:0}h1{font-weight:900;font-size:40px;line-height:1}h2{font-weight:800;font-size:16px}
 .k{font:700 12px 'JetBrains Mono',monospace;color:var(--o);letter-spacing:.12em}.m{color:var(--m);font-size:14px;line-height:1.5}
@@ -21,7 +21,7 @@ label{font-size:13px;color:var(--m);display:flex;flex-direction:column;gap:6px}
 .hero{background:var(--o);color:#0A0A0A;border-radius:24px;padding:22px 20px}
 .msg{max-width:80%;padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.4;white-space:pre-wrap}.me{align-self:flex-end;background:var(--o);color:#0A0A0A}.ot{align-self:flex-start;background:#262626}
 .tabs{display:flex;gap:4px;padding:3px;background:#0A0A0A;border-radius:999px}.tabs button{flex:1;min-height:34px;border:0;border-radius:999px;background:none;color:#C9C9C4;font:700 12px Manrope,sans-serif}.tabs .on{background:var(--t);color:#0A0A0A}
-.err{color:#FF8A6B;font-size:14px}@keyframes spinfast{0%{transform:rotate(0)}30%{transform:rotate(900deg)}45%{transform:rotate(780deg)}60%{transform:rotate(1260deg)}72%{transform:rotate(1150deg)}100%{transform:rotate(1800deg)}}
+input,textarea{-webkit-user-select:text;user-select:text;touch-action:manipulation}.err{color:#FF8A6B;font-size:14px}body::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(10,10,10,.55),rgba(10,10,10,.78)),url(bg.jpg) center top/cover no-repeat}#app{position:relative;z-index:1}.tile{flex:1;background:#0A0A0A;border:1px solid #2A2A2A;border-radius:12px;padding:12px 4px 8px;text-align:center}.tv{font:700 30px 'JetBrains Mono',monospace;color:var(--o);line-height:1}.tl{font:700 11px 'JetBrains Mono',monospace;color:var(--m);letter-spacing:.12em;margin-top:6px}.dot{display:none;width:11px;height:11px;border-radius:50%;background:#FF3B30;margin-left:8px;vertical-align:middle;box-shadow:0 0 0 3px rgba(255,59,48,.25)}@keyframes spinfast{0%{transform:rotate(0)}30%{transform:rotate(900deg)}45%{transform:rotate(780deg)}60%{transform:rotate(1260deg)}72%{transform:rotate(1150deg)}100%{transform:rotate(1800deg)}}
 </style></head><body><div id="app">Загрузка…</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
@@ -36,7 +36,9 @@ function toast(t){let e=document.getElementById('toast');if(!e){e=h('div',{id:'t
 const fmt=d=>d?new Date(d).toLocaleString('ru',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'—';
 const loc=d=>d?new Date(new Date(d)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
 const cdTxt=d=>{if(!d)return '—';let s=Math.max(0,Math.floor((new Date(d)-Date.now())/1e3));return [86400,3600,60,1].map(u=>{const v=Math.floor(s/u);s-=v*u;return String(v).padStart(2,'0')}).join(':')};
-setInterval(()=>document.querySelectorAll('[data-cd]').forEach(n=>n.textContent=cdTxt(n.dataset.cd)),1000);
+const cdParts=d=>{let s=Math.max(0,Math.floor((new Date(d)-Date.now())/1e3));return [86400,3600,60,1].map(u=>{const v=Math.floor(s/u);s-=v*u;return String(v).padStart(2,'0')})};
+const cdTiles=d=>{const p=cdParts(d);return h('div',{'data-cdt':d,style:'display:flex;gap:8px'},...['ДНИ','ЧАСЫ','МИН','СЕК'].map((l,i)=>h('div',{class:'tile'},h('div',{class:'tv'},p[i]),h('div',{class:'tl'},l))))};
+setInterval(()=>{document.querySelectorAll('[data-cd]').forEach(n=>n.textContent=cdTxt(n.dataset.cd));document.querySelectorAll('[data-cdt]').forEach(n=>{const p=cdParts(n.dataset.cdt);[...n.children].forEach((c,i)=>c.firstChild.textContent=p[i])})},1000);
 addEventListener('unhandledrejection',e=>toast('Ошибка: '+((e.reason&&e.reason.message)||e.reason)));
 const errCard=e=>h('div',{class:'card'},h('h2',{},'Ошибка базы данных'),h('div',{class:'err'},(e.message||String(e))+(e.code?' ('+e.code+')':'')),h('div',{class:'m'},'Пришлите этот текст организатору.'));
 const CD=d=>h('div',{class:'cd','data-cd':d||''},cdTxt(d));
@@ -63,7 +65,7 @@ let lf=0;(function fr(t){const dt=lf?Math.min(.1,(t-lf)/1e3):0;lf=t;
   if(!fb&&AC&&BUF){pos+=r*dt;const a=Math.abs(r);if(a>.05){const d=r>0?1:-1;if(SDIR!==d)srcStart(d);const T=AC.currentTime;SRC.playbackRate.setTargetAtTime(Math.max(.01,a),T,.02);GN.gain.setTargetAtTime(Math.min(1,a*2),T,.01)}else GN.gain.setTargetAtTime(0,AC.currentTime,.01)}}
  else if(playing)rot+=200*dt;
  V0.style.transform='rotate('+rot+'deg)';requestAnimationFrame(fr)})(0);
-function autoGo(e){removeEventListener('pointerdown',autoGo,true);if(AUTO||playing||(e.target.closest&&e.target.closest('button,.vin')))return;AUTO=true;playing=true;AUD.play().catch(()=>{playing=false;upPB()});upPB()}
+function autoGo(e){removeEventListener('pointerdown',autoGo,true);if(AUTO||playing||(e.target.closest&&e.target.closest('button,.vin,input,textarea')))return;AUTO=true;playing=true;AUD.play().catch(()=>{playing=false;upPB()});upPB()}
 function player(g,canScr,size){if(!g.track_path)return null;SCR=canScr;const u=sb.storage.from('tracks').getPublicUrl(g.track_path).data.publicUrl;
  if(AUD.getAttribute('data-u')!==u){AUD.setAttribute('data-u',u);AUD.src=u;BUF=RBUF=null;BURL=''}
  if(canScr)loadBuf(u);
@@ -73,7 +75,7 @@ function player(g,canScr,size){if(!g.track_path)return null;SCR=canScr;const u=s
 // --- общее
 const logo=()=>h('img',{src:LOGO,alt:'Балаган',style:'height:16px;width:auto'});
 const nav=()=>h('div',{class:'row sp'},h('a',{href:'#/'},logo()),h('div',{class:'row',style:'flex:none;gap:6px'},
- h('button',{class:'btn g s',onclick:()=>location.hash='#/admin'},'Админ'),ses&&h('button',{class:'btn g s',onclick:async()=>{await sb.auth.signOut();location.reload()}},'Выйти')));
+ h('button',{class:'btn g s',style:'min-width:44px',title:'Снег',onclick:()=>window.snowToggle&&window.snowToggle()},'❄'),h('button',{class:'btn g s',onclick:()=>location.hash='#/admin'},'Админ'),ses&&h('button',{class:'btn g s',onclick:async()=>{await sb.auth.signOut();location.reload()}},'Выйти')));
 const show=(...n)=>{const y=scrollY;clearInterval(poll);$app.replaceChildren(nav(),...n.filter(Boolean));KS?scrollTo(0,y):scrollTo(0,0);KS=false};
 const msgBox=()=>h('div',{class:'err'});
 function login(){const box=h('div',{class:'card'});let em='';
@@ -86,7 +88,7 @@ const state=g=>g.status==='drawn'?'жеребьёвка прошла':(g.registe
 // --- главная
 async function home(){CUR='home';show(h('div',{class:'k'},'● REC · БАЛАГАН · NEW YEAR'),h('h1',{},'ТАЙНЫЙ',h('br'),'С',h('span',{style:'display:inline-block;transform:rotate(180deg);color:var(--o)'},'А'),'НТА'));
  const {data:G,error:GE}=await sb.from('games').select('*').eq('listed',true).order('created_at');if(GE)return show(errCard(GE));
- const cards=await Promise.all((G||[]).map(async g=>{const c=(await sb.rpc('game_count',{gid:g.id})).data;return h('a',{href:'#/g/'+g.id,style:'text-decoration:none;color:inherit'},h('div',{class:'card'},h('div',{class:'k'},state(g).toUpperCase()),h('h2',{style:'font-size:22px'},g.name),h('div',{class:'m'},c+' / '+g.max_players+' участников · жеребьёвка '+fmt(g.draw_at))))}));
+ const cards=await Promise.all((G||[]).map(async g=>{const c=(await sb.rpc('game_count',{gid:g.id})).data;return h('a',{href:'#/g/'+g.id,style:'text-decoration:none;color:inherit'},h('div',{class:'card'},h('div',{class:'k'},state(g).toUpperCase()),h('h2',{style:'font-size:22px'},g.name),h('div',{class:'m'},c+' / '+g.max_players+' участников · жеребьёвка '+fmt(g.draw_at)),g.status==='open'&&g.draw_at&&cdTiles(g.draw_at)))}));
  show(h('div',{class:'k'},'● REC · БАЛАГАН · NEW YEAR'),h('h1',{},'ТАЙНЫЙ',h('br'),'С',h('span',{style:'display:inline-block;transform:rotate(180deg);color:var(--o)'},'А'),'НТА'),
   ...(cards.length?cards:[h('div',{class:'m'},'Игра открывается по ссылке от организатора.')]),!ses&&login())}
 // --- игра
@@ -94,7 +96,7 @@ async function game(id){CUR='g';const gq=await sb.from('games').select('*').eq('
  const cnt=(await sb.rpc('game_count',{gid:id})).data;let me=null;
  if(ses)me=(await sb.from('participants').select('*').eq('game_id',id).eq('user_id',ses.user.id).maybeSingle()).data;
  const head=h('div',{class:'hero'},h('div',{class:'k',style:'color:#0A0A0A'},state(g).toUpperCase()),h('h1',{style:'font-size:30px;margin-top:10px'},g.name),
-  h('div',{style:'margin-top:10px;font-size:14px'},g.status==='drawn'?'':'До жеребьёвки: '),g.status==='drawn'?null:h('b',{class:'cd','data-cd':g.draw_at||'',style:'color:#0A0A0A;font-size:22px'},cdTxt(g.draw_at)),
+  g.status==='drawn'||!g.draw_at?null:h('div',{style:'margin-top:12px'},h('div',{style:'font-size:13px;margin-bottom:8px;font-weight:700'},'До жеребьёвки'),cdTiles(g.draw_at)),
   h('div',{style:'font-size:13px;margin-top:8px'},cnt+' / '+g.max_players+' участников'+(g.budget?' · бюджет '+g.budget:'')));
  const rules=g.rules&&h('div',{class:'card'},h('h2',{},'Слово организатора'),h('div',{class:'m',style:'white-space:pre-wrap;color:#C9C9C4'},g.rules));
  const tr=player(g,!!me,g.status==='drawn'?170:260);
@@ -106,20 +108,18 @@ async function game(id){CUR='g';const gq=await sb.from('games').select('*').eq('
  // после жеребьёвки
  const pr=(await sb.from('pairs').select('receiver_id').eq('giver_id',me.id).maybeSingle()).data;
  const w=pr&&(await sb.from('participants').select('*').eq('id',pr.receiver_id).maybeSingle()).data;
- const giver=(await sb.rpc('my_giver',{gid:id})).data;let tab='w';
- const list=h('div',{style:'display:flex;flex-direction:column;gap:8px'}),tabs=h('div',{class:'tabs'}),inp=h('input',{class:'fld',placeholder:'Написать анонимно…',autocomplete:'off',enterkeyhint:'send',maxlength:'1000'});
- const gid=()=>tab==='w'?me.id:giver,role=()=>tab==='w'?'santa':'ward';
- const st=h('div',{class:'err'});const bub=m=>h('div',{class:'msg '+(m.sender_role===role()?'me':'ot')},m.body);
- const load=async()=>{if(!gid()){list.replaceChildren(h('div',{class:'m'},'Чат недоступен: пара не найдена'));return[]}const r=await sb.from('messages').select('*').eq('giver_id',gid()).order('created_at');if(r.error){st.textContent='Чат: '+r.error.message;return[]}const d=r.data||[];list.replaceChildren(...(d.length?d.map(bub):[h('div',{class:'m'},'Сообщений пока нет')]));return d};
- const send=async()=>{const x=inp.value.trim();if(!x)return;if(!gid()){st.textContent='Чат пока недоступен';return}st.textContent='';inp.value='';list.append(bub({sender_role:role(),body:x}));const r=await sb.from('messages').insert({game_id:id,giver_id:gid(),sender_role:role(),body:x});if(r.error){inp.value=x;st.textContent='Не отправилось: '+r.error.message;return}const d=await load();if(!d.some(m=>m.body===x))st.textContent='Сообщение сохранено, но не читается из базы (права). Сообщите организатору.'};
- const drawTabs=()=>{tabs.replaceChildren(h('button',{class:tab==='w'?'on':'',onclick:()=>{tab='w';drawTabs();load()}},'С подопечным'),h('button',{class:tab==='g'?'on':'',onclick:()=>{tab='g';drawTabs();load()}},'С моим Сантой'))};
- drawTabs();load();inp.onkeydown=e=>e.key==='Enter'&&send();
+ const giver=(await sb.rpc('my_giver',{gid:id})).data;
+ const dots={w:h('span',{class:'dot'}),g:h('span',{class:'dot'}),all:h('span',{class:'dot'})};
+ const rd=t=>{try{return +localStorage.getItem('lr_'+id+'_'+t)||0}catch{return 0}};
+ const chk=async()=>{const q=await sb.from('messages').select('giver_id,sender_role,created_at').eq('game_id',id);if(q.error)return;const d=q.data||[];
+  const un=t=>d.some(m=>(t==='w'?(m.giver_id===me.id&&m.sender_role==='ward'):(giver&&m.giver_id===giver&&m.sender_role==='santa'))&&Date.parse(m.created_at)>rd(t));
+  const a=un('w'),b=un('g');dots.w.style.display=a?'inline-block':'none';dots.g.style.display=b?'inline-block':'none';dots.all.style.display=(a||b)?'inline-block':'none';document.title=(a||b?'• ':'')+'Тайный Санта · Балаган'};
  const flag=(f,a,b)=>h('button',{class:'btn '+(f==='sent'?(me.sent?'':'w'):'g'),onclick:async()=>{await sb.from('participants').update({[f]:!me[f]}).eq('id',me.id);game(id)}},me[f]?'✓ '+a:b);
  show(tr,h('div',{class:'hero'},h('div',{class:'k',style:'color:#0A0A0A'},'ЖЕРЕБЬЁВКА СОСТОЯЛАСЬ'),h('div',{style:'margin-top:14px;font-weight:700'},'Ты — Тайный Санта для'),h('h1',{style:'font-size:36px;margin-top:6px'},w?w.name:'—')),
   w&&h('div',{class:'card'},h('h2',{},w.delivery==='pickup'?'Получит лично':'Куда отправить'),h('div',{},w.delivery==='pickup'?'Подарок вручается лично. Договоритесь о месте и времени в чате.':(([w.city,w.address].filter(Boolean).join(', ')+(w.zip?' · '+w.zip:''))||'Адрес не указан — спроси в чате.')),h('div',{class:'m'},[w.telegram,w.phone,w.email].filter(Boolean).join(' · '))),
   w&&h('div',{class:'card'},h('h2',{},'Вишлист'),!(w.wishes||[]).length&&h('div',{class:'m'},'Вишлист пуст — спроси в чате.'),...(w.wishes||[]).map((x,i)=>h('div',{},h('span',{class:'k'},String(i+1).padStart(2,'0')+'  '),x)),w.no_gift&&h('div',{class:'m'},'Не дарить: '+w.no_gift)),
-  h('div',{class:'card'},h('div',{class:'row sp'},h('h2',{style:'flex:none'},'Анонимный чат'),tabs),h('div',{class:'m'},'Собеседник видит тебя только как «Тайный Санта» или «Подопечный».'),list,st,h('div',{class:'row'},inp,h('button',{class:'btn w s',style:'flex:none',onclick:send},'→'))),
-  flag('sent','Подарок отправлен','Я отправил подарок'),flag('received','Свой подарок получил','Я получил свой подарок'),h('button',{class:'btn g',onclick:()=>show(form(g,me))},'Изменить мои данные'),delBtn(me));poll=setInterval(load,4000);if(w)needle(w.name,id)}
+  h('div',{class:'card'},h('h2',{},'Анонимный чат',dots.all),h('div',{class:'m'},'Собеседник видит тебя только как «Тайный Санта» или «Подопечный».'),h('button',{class:'btn',onclick:()=>openChat({gid:id,me,giver,tab:'w',onRead:chk})},'Чат с подопечным',dots.w),h('button',{class:'btn g',onclick:()=>openChat({gid:id,me,giver,tab:'g',onRead:chk})},'Чат с моим Сантой',dots.g)),
+  flag('sent','Подарок отправлен','Я отправил подарок'),flag('received','Свой подарок получил','Я получил свой подарок'),h('button',{class:'btn g',onclick:()=>show(form(g,me))},'Изменить мои данные'),delBtn(me));poll=setInterval(chk,8000);chk();if(w)needle(w.name,id)}
 function delBtn(me){const b=h('button',{class:'btn g d',onclick:async()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Точно удалить навсегда? Ещё раз';return}await sb.from('participants').delete().eq('id',me.id);location.hash='#/';location.reload()}},'Удалить мои данные');return b}
 function form(g,p){p=p||{};const v=k=>p[k]||'';const f=(id,l,ph,t)=>h('label',{},l,h('input',{class:'fld',id,placeholder:ph||'',value:id==='f-email'&&!v('email')?(ses.user.email||''):v(id.slice(2)),type:t||'text'}));
  const w=[...(p.wishes||[]),'','',''].slice(0,Math.max(3,(p.wishes||[]).length));const box=h('div',{class:'card'},...w.map(x=>h('input',{class:'fld wi',placeholder:'Желание',value:x})));const e=msgBox();let dl=p.delivery||'mail';
@@ -152,6 +152,16 @@ async function admin(){KS=CUR==='admin';CUR='admin';if(!ses)return show(h('h2',{
  const up=h('input',{type:'file',accept:'audio/*',class:'fld',onchange:async e=>{const f=e.target.files[0];if(!f)return;msg.textContent='Загружаю…';const path=g.id+'/'+Date.now()+'.'+(f.name.split('.').pop()||'mp3');
   const r=await sb.storage.from('tracks').upload(path,f);if(r.error){msg.textContent=r.error.message;return}await sb.from('games').update({track_path:path,track_name:f.name}).eq('id',g.id);admin()}});
  const link=location.origin+location.pathname+'#/g/'+g.id;
+ const TI=g.status==='drawn'?(await sb.rpc('test_info',{gid:g.id})).data:null;
+ const bw=h('input',{class:'fld',value:'Привет! Размер M, люблю чёрное. Спасибо!'}),bs=h('input',{class:'fld',value:'Привет! Какой у тебя размер одежды?'});
+ const bsay=(kind,box)=>h('div',{class:'row'},box,h('button',{class:'btn s',style:'flex:none',onclick:async()=>{const r=await sb.rpc('bot_say',{gid:g.id,kind,txt:box.value.trim()});toast(r.error?r.error.message:(r.data==='ok'?'Бот написал. Откройте чат в кабинете игры':r.data))}},'Отправить'));
+ const botCard=h('div',{class:'card'},h('h2',{},'Тест чата с ботами'),
+  !TI?h('div',{class:'m'},g.status==='drawn'?'Не удалось получить данные (выполните update5.sql).':'Порядок: 1) зарегистрируйтесь в этой игре как участник по её ссылке; 2) «+8 тестовых»; 3) «Провести сейчас»; 4) вернитесь сюда.'):
+  !TI.me?h('div',{class:'m'},'Вы не участник этой игры. Зарегистрируйтесь по ссылке игры, потом «Сбросить» и проведите жеребьёвку заново.'):
+  h('div',{style:'display:flex;flex-direction:column;gap:10px'},
+   h('div',{class:'m'},'Бот-Санта (пишет вам как Санта): '+(TI.santa_bot?'есть':'нет, ваш Санта — настоящий человек')),TI.santa_bot&&bsay('santa',bs),
+   h('div',{class:'m'},'Бот-подопечный (отвечает вам как подопечный): '+(TI.ward_bot?'есть':'нет, ваш подопечный — настоящий человек')),TI.ward_bot&&bsay('ward',bw),
+   h('button',{class:'btn g s',onclick:()=>{location.hash='#/g/'+g.id}},'Открыть игру как участник')));
  const okSt=ST&&ST.pairs==ST.players&&ST.receivers==ST.players&&ST.selfgift==0;
  const drawInfo=h('div',{style:'padding:10px 12px;border-radius:12px;background:#0A0A0A;font-size:14px;line-height:1.5'},g.status!=='drawn'?'Жеребьёвка ещё не проводилась.':ST?(okSt?'✓ Жеребьёвка проведена. Пар создано: '+ST.pairs+' из '+ST.players+'. Каждый даёт ровно одному и получает от ровно одного, себе никто не выпал. Кто кому дарит, здесь не показывается.':'⚠ Проблема: пар '+ST.pairs+', участников '+ST.players+', получателей '+ST.receivers+', подарков себе '+ST.selfgift+'. Нажмите «Сбросить» и проведите заново.'):'Не удалось получить проверку: выполните update3.sql в Supabase.');
  const arm=(t,fn,cls)=>{const b=h('button',{class:'btn s '+(cls||'g'),onclick:()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Точно?';return}fn()}},t);return b};
@@ -161,6 +171,7 @@ async function admin(){KS=CUR==='admin';CUR='admin';if(!ses)return show(h('h2',{
    h('label',{},'Слово организатора (правила)',h('textarea',{class:'fld',id:'a-rules',rows:6},g.rules||'')),h('button',{class:'btn',onclick:save},'Сохранить')),
   h('div',{class:'card'},h('h2',{},'Жеребьёвка'),h('div',{class:'m'},'Сама сработает в назначенное время. Здесь можно провести вручную, сбросить и проверить на тестовых участниках.'),drawInfo,
    h('div',{class:'row'},arm('Провести сейчас',rpc('do_draw',{gid:g.id}),'w'),arm('Сбросить',rpc('reset_draw',{gid:g.id})),h('button',{class:'btn g s',onclick:rpc('seed_test',{gid:g.id,k:8},'Добавлено 8 тестовых')},'+8 тестовых'),arm('Удалить тестовых',rpc('clear_test',{gid:g.id},'Тестовые удалены')))),
+  botCard,
   h('div',{class:'card'},h('h2',{},'Трек для лобби'),h('div',{class:'m'},g.track_name||'не загружен'),up),
   h('div',{class:'card'},h('h2',{},'Исключения'),h('div',{class:'row'},sel(v=>ea=v),sel(v=>eb=v),h('button',{class:'btn s',style:'flex:none',onclick:async()=>{if(ea&&eb&&ea!==eb){await sb.from('exclusions').insert({game_id:g.id,a:ea,b:eb});admin()}}},'+')),
    ...X.map(x=>h('div',{class:'row sp'},h('span',{},nm(x.a)+' ⟷ '+nm(x.b)),h('button',{class:'btn g s',style:'flex:none',onclick:async()=>{await sb.from('exclusions').delete().eq('game_id',g.id).eq('a',x.a).eq('b',x.b);admin()}},'×')))),
@@ -176,6 +187,57 @@ function needle(name,id){try{if(localStorage.getItem('seen_'+id))return}catch{}
   setTimeout(()=>{clearInterval(c);lab.textContent=name;k.textContent='ТВОЙ ПОДОПЕЧНЫЙ';t.textContent='Ты даришь '+name;sub.textContent='Адрес, контакты и вишлист открыты. Анонимный чат тоже — можешь спросить размер.';
    ov.append(h('button',{class:'btn w',style:'width:100%;max-width:340px;margin-top:auto',onclick:()=>{try{localStorage.setItem('seen_'+id,'1')}catch{}ov.remove()}},'Открыть его вишлист'))},2700)}},'Опустить иглу');
  ov.append(h('img',{src:LOGO,style:'height:15px;width:auto;margin-top:4px'}),k,t,wrap,sub,btn);document.body.append(ov)}
+function openChat(o){let tab=o.tab,first=true,pl=null;const me=o.me;
+ const GI=()=>tab==='w'?me.id:o.giver,role=()=>tab==='w'?'santa':'ward';
+ const ov=h('div',{style:'position:fixed;left:0;right:0;top:0;height:100%;background:#0A0A0A;z-index:60;display:flex;flex-direction:column'});
+ const fit=()=>{const v=window.visualViewport;ov.style.height=(v?v.height:innerHeight)+'px';ov.style.top=(v?v.offsetTop:0)+'px'};
+ const tabs=h('div',{class:'tabs',style:'flex:1'}),list=h('div',{style:'flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch'});
+ const st=h('div',{class:'err',style:'padding:0 16px'}),cnt=h('div',{class:'m',style:'text-align:right;padding:0 16px;font-size:12px'},'0 / 1000');
+ const inp=h('input',{type:'text',class:'fld',placeholder:'Напиши сообщение…',autocomplete:'off',autocapitalize:'sentences',enterkeyhint:'send',maxlength:'1000',style:'flex:1'});
+ inp.oninput=()=>{cnt.textContent=inp.value.length+' / 1000'};
+ const bub=m=>{const mine=m.sender_role===role();return h('div',{style:'display:flex;flex-direction:column;align-items:'+(mine?'flex-end':'flex-start')},h('div',{class:'m',style:'font-size:12px;margin-bottom:2px'},mine?'Я':(tab==='w'?'Подопечный':'Санта')),h('div',{class:'msg '+(mine?'me':'ot')},m.body))};
+ const load=async()=>{if(!GI()){list.replaceChildren(h('div',{class:'m'},'Чат недоступен: пара не найдена'));return[]}
+  const r=await sb.from('messages').select('*').eq('giver_id',GI()).order('created_at');if(r.error){st.textContent='Чат: '+r.error.message;return[]}
+  const d=r.data||[];try{const l2=d.reduce((m,x)=>Math.max(m,Date.parse(x.created_at)),0);if(l2)localStorage.setItem('lr_'+o.gid+'_'+tab,String(l2))}catch{}if(o.onRead)o.onRead();const end=list.scrollHeight-list.scrollTop-list.clientHeight<80;list.replaceChildren(...(d.length?d.map(bub):[h('div',{class:'m'},'Сообщений пока нет. Напиши первым.')]));if(end||first)list.scrollTop=list.scrollHeight;first=false;return d};
+ const send=async()=>{const x=inp.value.trim();if(!x)return;if(!GI()){st.textContent='Чат пока недоступен';return}st.textContent='';inp.value='';cnt.textContent='0 / 1000';
+  list.append(bub({sender_role:role(),body:x}));list.scrollTop=list.scrollHeight;
+  const r=await sb.from('messages').insert({game_id:o.gid,giver_id:GI(),sender_role:role(),body:x});if(r.error){inp.value=x;st.textContent='Не отправилось: '+r.error.message;return}
+  const d=await load();if(!d.some(m=>m.body===x))st.textContent='Сообщение сохранено, но не читается из базы (права). Сообщите организатору.'};
+ const drawTabs=()=>{tabs.replaceChildren(h('button',{type:'button',class:tab==='w'?'on':'',onclick:()=>{tab='w';first=true;drawTabs();load()}},'С подопечным'),h('button',{type:'button',class:tab==='g'?'on':'',onclick:()=>{tab='g';first=true;drawTabs();load()}},'С моим Сантой'))};
+ const close=()=>{clearInterval(pl);window.visualViewport&&visualViewport.removeEventListener('resize',fit);document.body.style.overflow='';ov.remove()};
+ ov.append(h('div',{style:'display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid #2A2A2A'},tabs,h('button',{type:'button',class:'btn g s',style:'flex:none',onclick:close},'Закрыть')),
+  list,st,cnt,h('form',{style:'display:flex;gap:8px;padding:6px 12px calc(12px + env(safe-area-inset-bottom,0px))',onsubmit:e=>{e.preventDefault();send()}},inp,h('button',{type:'submit',class:'btn w s',style:'flex:none'},'→')));
+ document.body.style.overflow='hidden';document.body.append(ov);fit();if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+ drawTabs();load();pl=setInterval(load,4000);inp.focus()}
+// --- снег: падает, оседает на кнопках, заголовках и карточках, сдувается ветром и тает
+(function(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ let on=true;try{on=localStorage.getItem('snow')!=='0'}catch{}
+ window.snowToggle=()=>{on=!on;try{localStorage.setItem('snow',on?'1':'0')}catch{}toast(on?'Снег включён':'Снег выключен')};
+ const cv=h('canvas',{style:'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5'});document.body.append(cv);const g=cv.getContext('2d');
+ let w=0,hh=0;const dpr=Math.min(2,devicePixelRatio||1);
+ const fit=()=>{w=innerWidth;hh=innerHeight;cv.width=w*dpr;cv.height=hh*dpr;g.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
+ const mk=top=>({x:Math.random()*w,y:top?-10:Math.random()*hh,r:Math.random()*1.8+.8,v:Math.random()*.7+.5,p:Math.random()*6});
+ const F=Array.from({length:Math.min(90,Math.round(innerWidth/7))},()=>mk(false));
+ const M=new WeakMap(),BIN=3,CAP=8;let els=[],te=-1e9,gust=0,tg=performance.now()+25000;
+ (function fr(t){requestAnimationFrame(fr);g.clearRect(0,0,w,hh);if(!on||document.hidden)return;
+  if(t-te>600){els=[...document.querySelectorAll('.btn,.card,.hero,h1,h2,.tile,.tabs')];te=t}
+  if(t>tg){gust=150;tg=t+25000+Math.random()*20000}
+  const R=[];for(const e of els){const r=e.getBoundingClientRect();if(r.width>24&&r.top>-5&&r.top<hh)R.push({e,r})}
+  g.fillStyle='rgba(255,255,255,.85)';
+  for(const f of F){const y0=f.y;f.p+=.02;f.x+=Math.sin(f.p)*.35+(gust>0?2.2:.1);f.y+=f.v+f.r*.25;let landed=false;
+   for(const o of R){const r=o.r;if(f.x<r.left||f.x>r.right)continue;const n=Math.ceil(r.width/BIN);let H=M.get(o.e);if(!H||H.length!==n){H=new Float32Array(n);M.set(o.e,H)}
+    const b=Math.min(n-1,Math.max(0,Math.floor((f.x-r.left)/BIN))),land=r.top-H[b];
+    if(y0<=land&&f.y>=land&&Math.random()<.4){for(let k=-3;k<=3;k++){const j=b+k;if(j>=0&&j<n)H[j]=Math.min(CAP,H[j]+(k===0?.9:.5/(Math.abs(k)+.5)))}landed=true;break}}
+   if(landed||f.y>hh+5||f.x>w+10)Object.assign(f,mk(true));
+   g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fill()}
+  if(gust>0)gust--;
+  g.fillStyle='rgba(248,250,255,.96)';
+  for(const o of R){const H=M.get(o.e);if(!H)continue;const r=o.r,n=H.length;
+   for(let i=0;i<n;i++){const v=H[i];if(v<=0)continue;const a=((H[i-1]||0)+v*2+(H[i+1]||0))/4;
+    H[i]=Math.max(0,v*(gust>0?.97:.9996)-(gust>0?.03:.004));g.fillRect(r.left+i*BIN,r.top-a,BIN+.5,a+.5)}}
+ })(0);
+})();
 // --- старт
 async function route(){AUD.pause();playing=false;srcStop();const p=location.hash.split('/');if(p[1]==='g')game(p[2]);else if(p[1]==='admin')admin();else home()}
 (async()=>{if(CFG.URL.startsWith('ВСТАВЬТЕ')){$app.textContent='Не заполнен config.js';return}
