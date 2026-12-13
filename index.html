@@ -31,6 +31,13 @@ const sb=supabase.createClient(CFG.URL,CFG.KEY,{auth:{persistSession:true,autoRe
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch{}
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){if(k.startsWith('on'))e[k]=a[k];else if(k=='style')e.style.cssText=a[k];else e.setAttribute(k,a[k])}c.flat(9).forEach(x=>{if(x==null||x===false)return;e.append(x.nodeType?x:document.createTextNode(x))});return e};
 const $app=document.getElementById('app');
+let DP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();DP=e});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function doInstall(){if(DP){DP.prompt();try{await DP.userChoice}catch{}DP=null;return}
+ const ios=isIOS();const t=ios?['Нажми «Поделиться» (квадрат со стрелкой) внизу Safari','Выбери «На экран „Домой“»','Нажми «Добавить»']:['Открой меню браузера (три точки справа вверху)','Выбери «Установить приложение» или «Добавить на главный экран»','Подтверди'];
+ const ov=h('div',{style:'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:70;display:flex;align-items:center;justify-content:center;padding:20px'},h('div',{class:'card',style:'max-width:380px;width:100%'},h('h2',{},'Установить приложение'),...t.map((x,i)=>h('div',{},h('span',{class:'k'},(i+1)+'  '),x)),ios&&h('div',{class:'m'},'На iPhone это нужно делать в Safari, а не во встроенном браузере мессенджера.'),h('button',{class:'btn',onclick:()=>ov.remove()},'Понятно')));document.body.append(ov)}
+const installBtn=()=>standalone()?null:h('button',{class:'btn g s',onclick:doInstall},'Установить');
 let ses=null,adm=false,poll=null,KS=false,CUR='',busy=false;
 function toast(t){let e=document.getElementById('toast');if(!e){e=h('div',{id:'toast',style:'position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:#F5F5F2;color:#0A0A0A;padding:12px 20px;border-radius:999px;font:700 14px Manrope,sans-serif;z-index:99;max-width:90vw;text-align:center'});document.body.append(e)}e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',3500)}
 const fmt=d=>d?new Date(d).toLocaleString('ru',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}):'—';
@@ -74,8 +81,9 @@ function player(g,canScr,size){if(!g.track_path)return null;SCR=canScr;const u=s
  return h('div',{class:'card',style:'text-align:center'},h('div',{class:'k'},'ТРЕК ВЕЧЕРА · '+(g.track_name||'')),V0,pb,h('div',{class:'m'},canScr?'Тап по пластинке — пауза. Води пальцем — скретч.':'Зарегистрируйся, и пластинку можно будет скретчить'))}
 // --- общее
 const logo=()=>h('img',{src:LOGO,alt:'Балаган',style:'height:16px;width:auto'});
-const nav=()=>h('div',{class:'row sp'},h('a',{href:'#/'},logo()),h('div',{class:'row',style:'flex:none;gap:6px'},
- h('button',{class:'btn g s',style:'min-width:44px',title:'Снег',onclick:()=>window.snowToggle&&window.snowToggle()},'❄'),h('button',{class:'btn g s',onclick:()=>location.hash='#/admin'},'Админ'),ses&&h('button',{class:'btn g s',onclick:async()=>{await sb.auth.signOut();location.reload()}},'Выйти')));
+const nav=()=>{const inAdm=location.hash.startsWith('#/admin');let ag=null;try{ag=sessionStorage.getItem('ag')}catch{}
+ const tabs=adm?h('div',{class:'tabs'},h('button',{type:'button',class:inAdm?'on':'',onclick:()=>location.hash='#/admin'},'Админ'),h('button',{type:'button',class:inAdm?'':'on',onclick:()=>location.hash=ag?'#/g/'+ag:'#/'},'Участник')):null;
+ return h('div',{style:'display:flex;flex-direction:column;gap:10px'},h('div',{class:'row sp'},h('a',{href:'#/'},logo()),h('div',{class:'row',style:'flex:none;gap:6px'},installBtn(),h('button',{class:'btn g s',style:'min-width:44px',title:'Снег',onclick:()=>window.snowToggle&&window.snowToggle()},'❄'),ses&&h('button',{class:'btn g s',onclick:async()=>{await sb.auth.signOut();location.reload()}},'Выйти'))),tabs)};
 const show=(...n)=>{const y=scrollY;clearInterval(poll);$app.replaceChildren(nav(),...n.filter(Boolean));KS?scrollTo(0,y):scrollTo(0,0);KS=false};
 const msgBox=()=>h('div',{class:'err'});
 function login(){const box=h('div',{class:'card'});let em='';
@@ -90,21 +98,24 @@ async function home(){CUR='home';show(h('div',{class:'k'},'● REC · БАЛАГ
  const {data:G,error:GE}=await sb.from('games').select('*').eq('listed',true).order('created_at');if(GE)return show(errCard(GE));
  const cards=await Promise.all((G||[]).map(async g=>{const c=(await sb.rpc('game_count',{gid:g.id})).data;return h('a',{href:'#/g/'+g.id,style:'text-decoration:none;color:inherit'},h('div',{class:'card'},h('div',{class:'k'},state(g).toUpperCase()),h('h2',{style:'font-size:22px'},g.name),h('div',{class:'m'},c+' / '+g.max_players+' участников · жеребьёвка '+fmt(g.draw_at)),g.status==='open'&&g.draw_at&&cdTiles(g.draw_at)))}));
  show(h('div',{class:'k'},'● REC · БАЛАГАН · NEW YEAR'),h('h1',{},'ТАЙНЫЙ',h('br'),'С',h('span',{style:'display:inline-block;transform:rotate(180deg);color:var(--o)'},'А'),'НТА'),
-  ...(cards.length?cards:[h('div',{class:'m'},'Игра открывается по ссылке от организатора.')]),!ses&&login())}
+  ...(cards.length?cards:[h('div',{class:'m'},'Игра открывается по ссылке от организатора.')]),!ses&&login(),h('a',{href:'#/admin',class:'m',style:'text-align:center'},'Вход для организаторов'))}
 // --- игра
 async function game(id){CUR='g';const gq=await sb.from('games').select('*').eq('id',id).single();if(gq.error&&gq.error.code!=='PGRST116')return show(errCard(gq.error));const g=gq.data;if(!g)return show(h('div',{},'Игра не найдена'));
  const cnt=(await sb.rpc('game_count',{gid:id})).data;let me=null;
  if(ses)me=(await sb.from('participants').select('*').eq('game_id',id).eq('user_id',ses.user.id).maybeSingle()).data;
+ const cdBar=g.draw_at&&g.status!=='drawn'?h('div',{style:'position:sticky;top:0;z-index:20;background:rgba(10,10,10,.94);border:1px solid var(--l);border-radius:12px;padding:8px 14px;display:flex;justify-content:space-between;align-items:center'},h('span',{class:'k'},'ДО ЖЕРЕБЬЁВКИ'),h('b',{class:'cd','data-cd':g.draw_at,style:'font-size:18px'},cdTxt(g.draw_at))):null;
+ const bud=g.budget?h('div',{class:'m',style:'padding:8px 12px;border:1px solid var(--l);border-radius:12px'},'Бюджет подарка: ',h('b',{style:'color:var(--t)'},g.budget)):null;
  const head=h('div',{class:'hero'},h('div',{class:'k',style:'color:#0A0A0A'},state(g).toUpperCase()),h('h1',{style:'font-size:30px;margin-top:10px'},g.name),
   g.status==='drawn'||!g.draw_at?null:h('div',{style:'margin-top:12px'},h('div',{style:'font-size:13px;margin-bottom:8px;font-weight:700'},'До жеребьёвки'),cdTiles(g.draw_at)),
   h('div',{style:'font-size:13px;margin-top:8px'},cnt+' / '+g.max_players+' участников'+(g.budget?' · бюджет '+g.budget:'')));
  const rules=g.rules&&h('div',{class:'card'},h('h2',{},'Слово организатора'),h('div',{class:'m',style:'white-space:pre-wrap;color:#C9C9C4'},g.rules));
- const tr=player(g,!!me,g.status==='drawn'?170:260);
- if(!ses)return show(head,rules,tr,login());
+ try{sessionStorage.setItem('ag',id)}catch{}
+ const tr=player(g,!!me,g.status==='drawn'?170:260)||(adm?h('div',{class:'card'},h('h2',{},'Трек не загружен'),h('div',{class:'m'},'У каждой игры свой трек. Админка → эта игра → «Трек для лобби» (видно только админам).')):null);
+ if(!ses)return show(cdBar,head,rules,tr,login());
  if(!me){const open=g.status==='open'&&(!g.register_until||new Date()<new Date(g.register_until))&&cnt<g.max_players;
-  return show(head,rules,tr,open?form(g,null):h('div',{class:'card'},h('h2',{},'Набор закрыт'),h('div',{class:'m'},'Участников уже не добавить: лимит, дедлайн или жеребьёвка.')))}
- if(g.status!=='drawn')return show(head,rules,tr,h('div',{class:'card'},h('h2',{},'Ты в игре, '+me.name),h('div',{class:'m'},'Жеребьёвка пройдёт сама. Вернись на эту страницу после неё.')),
-  h('button',{class:'btn g',onclick:()=>show(head,form(g,me))},'Изменить анкету'),delBtn(me));
+  return show(cdBar,head,rules,tr,open?form(g,null):h('div',{class:'card'},h('h2',{},'Набор закрыт'),h('div',{class:'m'},'Участников уже не добавить: лимит, дедлайн или жеребьёвка.')))}
+ if(g.status!=='drawn')return show(cdBar,head,rules,tr,h('div',{class:'card'},h('h2',{},'Ты в игре, '+me.name),h('div',{class:'m'},'Жеребьёвка пройдёт сама. Вернись на эту страницу после неё.')),bud,
+  h('button',{class:'btn g',onclick:()=>show(cdBar,head,form(g,me))},'Изменить анкету'),delBtn(me));
  // после жеребьёвки
  const pr=(await sb.from('pairs').select('receiver_id').eq('giver_id',me.id).maybeSingle()).data;
  const w=pr&&(await sb.from('participants').select('*').eq('id',pr.receiver_id).maybeSingle()).data;
@@ -115,34 +126,48 @@ async function game(id){CUR='g';const gq=await sb.from('games').select('*').eq('
   const un=t=>d.some(m=>(t==='w'?(m.giver_id===me.id&&m.sender_role==='ward'):(giver&&m.giver_id===giver&&m.sender_role==='santa'))&&Date.parse(m.created_at)>rd(t));
   const a=un('w'),b=un('g');dots.w.style.display=a?'inline-block':'none';dots.g.style.display=b?'inline-block':'none';dots.all.style.display=(a||b)?'inline-block':'none';document.title=(a||b?'• ':'')+'Тайный Санта · Балаган'};
  const flag=(f,a,b)=>h('button',{class:'btn '+(f==='sent'?(me.sent?'':'w'):'g'),onclick:async()=>{await sb.from('participants').update({[f]:!me[f]}).eq('id',me.id);game(id)}},me[f]?'✓ '+a:b);
- show(tr,h('div',{class:'hero'},h('div',{class:'k',style:'color:#0A0A0A'},'ЖЕРЕБЬЁВКА СОСТОЯЛАСЬ'),h('div',{style:'margin-top:14px;font-weight:700'},'Ты — Тайный Санта для'),h('h1',{style:'font-size:36px;margin-top:6px'},w?w.name:'—')),
+ show(tr,h('div',{class:'hero'},h('div',{class:'k',style:'color:#0A0A0A'},'ЖЕРЕБЬЁВКА СОСТОЯЛАСЬ'),h('div',{style:'margin-top:14px;font-weight:700'},'Ты — Тайный Санта для'),h('h1',{style:'font-size:36px;margin-top:6px'},w?w.name:'—')),bud,
   w&&h('div',{class:'card'},h('h2',{},w.delivery==='pickup'?'Получит лично':'Куда отправить'),h('div',{},w.delivery==='pickup'?'Подарок вручается лично. Договоритесь о месте и времени в чате.':(([w.city,w.address].filter(Boolean).join(', ')+(w.zip?' · '+w.zip:''))||'Адрес не указан — спроси в чате.')),h('div',{class:'m'},[w.telegram,w.phone,w.email].filter(Boolean).join(' · '))),
-  w&&h('div',{class:'card'},h('h2',{},'Вишлист'),!(w.wishes||[]).length&&h('div',{class:'m'},'Вишлист пуст — спроси в чате.'),...(w.wishes||[]).map((x,i)=>h('div',{},h('span',{class:'k'},String(i+1).padStart(2,'0')+'  '),x)),w.no_gift&&h('div',{class:'m'},'Не дарить: '+w.no_gift)),
+  w&&h('div',{class:'card'},h('h2',{},'Вишлист'),!(w.wishes||[]).length&&h('div',{class:'m'},'Вишлист пуст — спроси в чате.'),...(w.wishes||[]).map((x,i)=>{const l=(w.wish_links||[])[i]||'';return h('div',{class:'row sp'},h('div',{},h('span',{class:'k'},String(i+1).padStart(2,'0')+'  '),x),/^https?:\/\//i.test(l)&&h('a',{href:l,target:'_blank',rel:'noopener noreferrer',class:'btn g s',style:'flex:none;display:inline-flex;align-items:center;text-decoration:none'},'Открыть ↗'))}),w.no_gift&&h('div',{class:'m'},'Не дарить: '+w.no_gift)),
   h('div',{class:'card'},h('h2',{},'Анонимный чат',dots.all),h('div',{class:'m'},'Собеседник видит тебя только как «Тайный Санта» или «Подопечный».'),h('button',{class:'btn',onclick:()=>openChat({gid:id,me,giver,tab:'w',onRead:chk})},'Чат с подопечным',dots.w),h('button',{class:'btn g',onclick:()=>openChat({gid:id,me,giver,tab:'g',onRead:chk})},'Чат с моим Сантой',dots.g)),
   flag('sent','Подарок отправлен','Я отправил подарок'),flag('received','Свой подарок получил','Я получил свой подарок'),h('button',{class:'btn g',onclick:()=>show(form(g,me))},'Изменить мои данные'),delBtn(me));poll=setInterval(chk,8000);chk();if(w)needle(w.name,id)}
 function delBtn(me){const b=h('button',{class:'btn g d',onclick:async()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Точно удалить навсегда? Ещё раз';return}await sb.from('participants').delete().eq('id',me.id);location.hash='#/';location.reload()}},'Удалить мои данные');return b}
 function form(g,p){p=p||{};const v=k=>p[k]||'';const f=(id,l,ph,t)=>h('label',{},l,h('input',{class:'fld',id,placeholder:ph||'',value:id==='f-email'&&!v('email')?(ses.user.email||''):v(id.slice(2)),type:t||'text'}));
- const w=[...(p.wishes||[]),'','',''].slice(0,Math.max(3,(p.wishes||[]).length));const box=h('div',{class:'card'},...w.map(x=>h('input',{class:'fld wi',placeholder:'Желание',value:x})));const e=msgBox();let dl=p.delivery||'mail';
+ const wrow=(t,l)=>{const li=h('input',{class:'fld wl',placeholder:'Ссылка на товар (необязательно)',value:l||'',style:l?'':'display:none'}),ti=h('input',{class:'fld wi',placeholder:'Что хочешь получить',value:t||''});
+  const lb=h('button',{type:'button',class:'btn g s',style:'flex:none',onclick:()=>{li.style.display=li.style.display==='none'?'block':'none'}},'Ссылка');
+  return h('div',{class:'wr',style:'display:flex;flex-direction:column;gap:6px'},h('div',{class:'row'},ti,lb),li)};
+ const W0=p.wishes||[],LK=p.wish_links||[];const box=h('div',{class:'card'},...Array.from({length:Math.max(3,W0.length)},(_,i)=>wrow(W0[i],LK[i])));const e=msgBox();let dl=p.delivery||'mail';
  const adr=h('div',{style:'display:flex;flex-direction:column;gap:12px'},f('f-city','Город'),h('label',{},'Адрес или пункт выдачи',h('textarea',{class:'fld',id:'f-address',rows:2},v('address'))),f('f-zip','Индекс'));
  const b1=h('button',{onclick:()=>{dl='mail';sync()}},'Отправить почтой'),b2=h('button',{onclick:()=>{dl='pickup';sync()}},'Получу лично');
  const sync=()=>{b1.className='btn s '+(dl==='mail'?'w':'g');b2.className='btn s '+(dl==='pickup'?'w':'g');adr.style.display=dl==='mail'?'flex':'none'};sync();
  return h('div',{style:'display:flex;flex-direction:column;gap:12px'},h('h2',{style:'font-size:22px'},'Анкета'),h('div',{class:'m'},'Её увидит только твой Санта — после жеребьёвки.'),
   f('f-name','Имя и фамилия'),f('f-email','Почта для связи','','email'),f('f-telegram','Telegram','@nick'),f('f-phone','Телефон','+7'),h('h2',{},'Как получишь подарок'),h('div',{class:'row'},b1,b2),adr,
-  h('h2',{},'Вишлист · лучше 3–5 позиций'),box,h('button',{class:'btn g s',onclick:()=>{if(box.children.length<5)box.append(h('input',{class:'fld wi',placeholder:'Желание'}))}},'+ Добавить позицию'),f('f-no_gift','Чего не дарить','Например, сладкое'),e,h('div',{class:'m'},'Не успеваешь заполнить всё? Нажми «Сохранить»: достаточно имени. Недостающее Санта спросит в чате, а данные можно дописать позже.'),
-  h('button',{class:'btn',onclick:async()=>{const q=i=>document.getElementById('f-'+i).value.trim();const wishes=[...document.querySelectorAll('.wi')].map(x=>x.value.trim()).filter(Boolean);
+  h('h2',{},'Вишлист · лучше 3–5 позиций'),box,h('button',{class:'btn g s',onclick:()=>{if(box.children.length<5)box.append(wrow('',''))}},'+ Добавить позицию'),f('f-no_gift','Чего не дарить','Например, сладкое'),e,h('div',{class:'m'},'Не успеваешь заполнить всё? Нажми «Сохранить»: достаточно имени. Недостающее Санта спросит в чате, а данные можно дописать позже.'),
+  h('button',{class:'btn',onclick:async()=>{const q=i=>document.getElementById('f-'+i).value.trim();const rows=[...document.querySelectorAll('.wr')].map(x=>({t:x.querySelector('.wi').value.trim(),l:x.querySelector('.wl').value.trim()})).filter(x=>x.t||x.l);
+   let bad=false;const wishes=[],wish_links=[];for(const x of rows){let l=x.l;if(l){if(!/^https?:\/\//i.test(l))l='https://'+l;try{const u=new URL(l);if(!/^https?:$/.test(u.protocol))throw 0;l=u.href}catch{bad=true}}wishes.push(x.t||'Товар по ссылке');wish_links.push(bad?'':l)}
+   if(bad){e.textContent='Проверь ссылку: она должна быть вида https://…';return}
    if(!q('name')){e.textContent='Введи имя';return}
-   const row={auth_email:ses.user.email,name:q('name'),email:q('email'),telegram:q('telegram'),phone:q('phone'),delivery:dl,city:dl==='mail'?q('city'):'',address:dl==='mail'?q('address'):'',zip:dl==='mail'?q('zip'):'',no_gift:q('no_gift'),wishes};
+   const row={auth_email:ses.user.email,name:q('name'),email:q('email'),telegram:q('telegram'),phone:q('phone'),delivery:dl,city:dl==='mail'?q('city'):'',address:dl==='mail'?q('address'):'',zip:dl==='mail'?q('zip'):'',no_gift:q('no_gift'),wishes,wish_links};
    const r=p.id?await sb.from('participants').update(row).eq('id',p.id):await sb.from('participants').insert({...row,game_id:g.id,user_id:ses.user.id});
    if(r.error){e.textContent='Не сохранилось: '+r.error.message;return}game(g.id)}},'Сохранить и войти'))}
+function adminsBlock(AL){const emI=h('input',{class:'fld',type:'email',placeholder:'почта нового админа'});
+ const ar=(t,fn)=>{const b=h('button',{class:'btn g s d',style:'flex:none',onclick:()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Точно?';return}fn()}},t);return b};
+ if(!AL)return h('div',{class:'card'},h('h2',{},'Админы'),h('div',{class:'m'},'Не удалось загрузить список: выполните all_updates.sql в Supabase.'));
+ return h('div',{class:'card'},h('h2',{},'Админы'),
+  ...AL.admins.map(a=>h('div',{class:'row sp'},h('div',{},a.email,h('div',{class:'m'},a.owner?'главный админ':'админ')),AL.owner&&!a.owner&&ar('Забрать права',async()=>{const r=await sb.rpc('remove_admin',{uid:a.id});toast(r.error?r.error.message:(r.data==='ok'?'Права сняты':r.data));admin()}))),
+  ...AL.invites.map(e=>h('div',{class:'row sp'},h('div',{},e,h('div',{class:'m'},'приглашён, ещё не заходил')),AL.owner&&h('button',{class:'btn g s',style:'flex:none',onclick:async()=>{await sb.rpc('revoke_invite',{em:e});admin()}},'Отменить'))),
+  AL.owner?h('div',{style:'display:flex;flex-direction:column;gap:8px'},emI,h('button',{class:'btn s',onclick:async()=>{const em=emI.value.trim();const r=await sb.rpc('invite_admin',{em});if(r.error||r.data!=='ok'){toast(r.error?r.error.message:r.data);return}
+   const t='Привет! Ты назначен админом Тайного Санты. Открой '+location.origin+location.pathname+' , нажми «Войти», введи эту почту ('+em+') и код из письма. После входа появятся вкладки «Админ» и «Участник».';try{await navigator.clipboard.writeText(t)}catch{}toast('Готово. Текст приглашения скопирован: отправьте его человеку');admin()}},'Назначить админом'),
+   h('div',{class:'m'},'Права выдаются автоматически, когда человек войдёт на сайт с этой почтой (код придёт на неё). Максимум 4 админа.')):h('div',{class:'m'},'Назначать админов может только главный админ.'))}
 // --- админка
 async function admin(){KS=CUR==='admin';CUR='admin';if(!ses)return show(h('h2',{},'Админка'),login());
  if(!adm){const i=h('input',{class:'fld',placeholder:'Ключ доступа'}),e=msgBox();return show(h('div',{class:'card'},h('h2',{},'Вход для организаторов'),i,e,h('button',{class:'btn',onclick:async()=>{const r=await sb.rpc('redeem_admin_key',{k:i.value.trim()});if(r.data===true)location.reload();else e.textContent='Ключ не подошёл'}},'Войти')))}
  const {data:G,error:GE}=await sb.from('games').select('*').order('created_at');if(GE)return show(errCard(GE));
- const cur=sessionStorage.getItem('ag');const g=(G||[]).find(x=>x.id===cur);
+ const AL=(await sb.rpc('list_admins')).data;const cur=sessionStorage.getItem('ag');const g=(G||[]).find(x=>x.id===cur);
  const dbtn=x=>{const b=h('button',{class:'btn g s d',style:'flex:none',onclick:async()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Удалить со всеми участниками?';return}await sb.from('games').delete().eq('id',x.id);if(sessionStorage.getItem('ag')===x.id)sessionStorage.removeItem('ag');toast('Игра удалена');admin()}},'Удалить');return b};
- const pick=h('div',{class:'card'},h('h2',{},'Игры'),...(G||[]).map(x=>h('div',{class:'row'},h('button',{class:'btn '+(g&&g.id===x.id?'w':'g')+' s',style:'text-align:left',onclick:()=>{sessionStorage.setItem('ag',x.id);admin()}},x.name+' · '+state(x)),dbtn(x))),
+ const pick=h('div',{class:'card'},h('h2',{},'Игры'),...(G||[]).map(x=>h('div',{class:'row'},h('button',{class:'btn '+(g&&g.id===x.id?'w':'g')+' s',style:'text-align:left',onclick:()=>{sessionStorage.setItem('ag',x.id);admin()}},x.name+' · '+state(x),h('br'),'♪ '+(x.track_name||'трек не загружен')),dbtn(x))),
   h('button',{class:'btn s',onclick:async()=>{const r=await sb.from('games').insert({name:'Новая игра'}).select().single();sessionStorage.setItem('ag',r.data.id);admin()}},'+ Новая игра'));
- if(!g)return show(h('h2',{style:'font-size:24px'},'Админка'),pick);
+ if(!g)return show(h('h2',{style:'font-size:24px'},'Админка'),pick,adminsBlock(AL));
  const msg={set textContent(v){toast(v)}};const fld=(k,l,t)=>h('label',{},l,h('input',{class:'fld',id:'a-'+k,type:t||'text',value:t==='datetime-local'?loc(g[k]):(g[k]??'')}));
  const save=async()=>{const q=k=>document.getElementById('a-'+k).value;const r=await sb.from('games').update({name:q('name'),budget:q('budget'),listed:q('listed')==='1',max_players:+q('max_players')||40,register_until:q('register_until')?new Date(q('register_until')).toISOString():null,draw_at:q('draw_at')?new Date(q('draw_at')).toISOString():null,rules:document.getElementById('a-rules').value}).eq('id',g.id);msg.textContent=r.error?r.error.message:'Сохранено';};
  const P=(await sb.from('participants').select('id,name,email,auth_email,telegram,sent,received').eq('game_id',g.id).order('created_at')).data||[];
@@ -165,14 +190,14 @@ async function admin(){KS=CUR==='admin';CUR='admin';if(!ses)return show(h('h2',{
  const okSt=ST&&ST.pairs==ST.players&&ST.receivers==ST.players&&ST.selfgift==0;
  const drawInfo=h('div',{style:'padding:10px 12px;border-radius:12px;background:#0A0A0A;font-size:14px;line-height:1.5'},g.status!=='drawn'?'Жеребьёвка ещё не проводилась.':ST?(okSt?'✓ Жеребьёвка проведена. Пар создано: '+ST.pairs+' из '+ST.players+'. Каждый даёт ровно одному и получает от ровно одного, себе никто не выпал. Кто кому дарит, здесь не показывается.':'⚠ Проблема: пар '+ST.pairs+', участников '+ST.players+', получателей '+ST.receivers+', подарков себе '+ST.selfgift+'. Нажмите «Сбросить» и проведите заново.'):'Не удалось получить проверку: выполните update3.sql в Supabase.');
  const arm=(t,fn,cls)=>{const b=h('button',{class:'btn s '+(cls||'g'),onclick:()=>{if(b.dataset.a!=='1'){b.dataset.a='1';b.textContent='Точно?';return}fn()}},t);return b};
- show(h('h2',{style:'font-size:24px'},'Админка'),pick,
+ show(h('h2',{style:'font-size:24px'},'Админка'),pick,adminsBlock(AL),
   h('div',{class:'card'},h('h2',{},'Ссылка для участников'),h('div',{class:'m',style:'word-break:break-all'},link),h('button',{class:'btn s',onclick:()=>{navigator.clipboard.writeText(link).then(()=>toast('Ссылка скопирована'))}},'Скопировать ссылку')),
   h('div',{class:'card'},h('h2',{},g.name),h('div',{class:'m'},'Статус: '+state(g)),fld('name','Название'),fld('budget','Бюджет подарка'),fld('max_players','Лимит участников','number'),h('label',{},'Показывать игру на главной странице',h('select',{class:'fld',id:'a-listed'},h('option',{value:'0',selected:!g.listed},'Нет — только по ссылке'),h('option',{value:'1',selected:!!g.listed},'Да'))),fld('register_until','Набор открыт до','datetime-local'),fld('draw_at','Жеребьёвка (авто)','datetime-local'),
    h('label',{},'Слово организатора (правила)',h('textarea',{class:'fld',id:'a-rules',rows:6},g.rules||'')),h('button',{class:'btn',onclick:save},'Сохранить')),
   h('div',{class:'card'},h('h2',{},'Жеребьёвка'),h('div',{class:'m'},'Сама сработает в назначенное время. Здесь можно провести вручную, сбросить и проверить на тестовых участниках.'),drawInfo,
    h('div',{class:'row'},arm('Провести сейчас',rpc('do_draw',{gid:g.id}),'w'),arm('Сбросить',rpc('reset_draw',{gid:g.id})),h('button',{class:'btn g s',onclick:rpc('seed_test',{gid:g.id,k:8},'Добавлено 8 тестовых')},'+8 тестовых'),arm('Удалить тестовых',rpc('clear_test',{gid:g.id},'Тестовые удалены')))),
   botCard,
-  h('div',{class:'card'},h('h2',{},'Трек для лобби'),h('div',{class:'m'},g.track_name||'не загружен'),up),
+  h('div',{class:'card'},h('h2',{},'Трек для лобби'),h('div',{class:'m'},'Сейчас в этой игре: '+(g.track_name||'трек не загружен')),up),
   h('div',{class:'card'},h('h2',{},'Исключения'),h('div',{class:'row'},sel(v=>ea=v),sel(v=>eb=v),h('button',{class:'btn s',style:'flex:none',onclick:async()=>{if(ea&&eb&&ea!==eb){await sb.from('exclusions').insert({game_id:g.id,a:ea,b:eb});admin()}}},'+')),
    ...X.map(x=>h('div',{class:'row sp'},h('span',{},nm(x.a)+' ⟷ '+nm(x.b)),h('button',{class:'btn g s',style:'flex:none',onclick:async()=>{await sb.from('exclusions').delete().eq('game_id',g.id).eq('a',x.a).eq('b',x.b);admin()}},'×')))),
   h('div',{class:'card'},h('h2',{},'Участники · '+P.length),...P.map(p=>h('div',{class:'row sp'},h('div',{},p.name,h('div',{class:'m'},em(p)),h('div',{class:'m'},[p.telegram].filter(Boolean).join(' · ')),ST&&ST.givers.includes(p.id)&&h('div',{class:'m',style:'color:#7FD18B'},'✓ пара назначена')),arm('Удалить',async()=>{await sb.from('participants').delete().eq('id',p.id);admin()})))),
@@ -209,7 +234,7 @@ function openChat(o){let tab=o.tab,first=true,pl=null;const me=o.me;
   list,st,cnt,h('form',{style:'display:flex;gap:8px;padding:6px 12px calc(12px + env(safe-area-inset-bottom,0px))',onsubmit:e=>{e.preventDefault();send()}},inp,h('button',{type:'submit',class:'btn w s',style:'flex:none'},'→')));
  document.body.style.overflow='hidden';document.body.append(ov);fit();if(window.visualViewport)visualViewport.addEventListener('resize',fit);
  drawTabs();load();pl=setInterval(load,4000);inp.focus()}
-// --- снег: падает, оседает на кнопках, заголовках и карточках, сдувается ветром и тает
+// --- снег: просто падает
 (function(){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  let on=true;try{on=localStorage.getItem('snow')!=='0'}catch{}
@@ -218,30 +243,16 @@ function openChat(o){let tab=o.tab,first=true,pl=null;const me=o.me;
  let w=0,hh=0;const dpr=Math.min(2,devicePixelRatio||1);
  const fit=()=>{w=innerWidth;hh=innerHeight;cv.width=w*dpr;cv.height=hh*dpr;g.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
  const mk=top=>({x:Math.random()*w,y:top?-10:Math.random()*hh,r:Math.random()*1.8+.8,v:Math.random()*.7+.5,p:Math.random()*6});
- const F=Array.from({length:Math.min(90,Math.round(innerWidth/7))},()=>mk(false));
- const M=new WeakMap(),BIN=3,CAP=8;let els=[],te=-1e9,gust=0,tg=performance.now()+25000;
- (function fr(t){requestAnimationFrame(fr);g.clearRect(0,0,w,hh);if(!on||document.hidden)return;
-  if(t-te>600){els=[...document.querySelectorAll('.btn,.card,.hero,h1,h2,.tile,.tabs')];te=t}
-  if(t>tg){gust=150;tg=t+25000+Math.random()*20000}
-  const R=[];for(const e of els){const r=e.getBoundingClientRect();if(r.width>24&&r.top>-5&&r.top<hh)R.push({e,r})}
-  g.fillStyle='rgba(255,255,255,.85)';
-  for(const f of F){const y0=f.y;f.p+=.02;f.x+=Math.sin(f.p)*.35+(gust>0?2.2:.1);f.y+=f.v+f.r*.25;let landed=false;
-   for(const o of R){const r=o.r;if(f.x<r.left||f.x>r.right)continue;const n=Math.ceil(r.width/BIN);let H=M.get(o.e);if(!H||H.length!==n){H=new Float32Array(n);M.set(o.e,H)}
-    const b=Math.min(n-1,Math.max(0,Math.floor((f.x-r.left)/BIN))),land=r.top-H[b];
-    if(y0<=land&&f.y>=land&&Math.random()<.4){for(let k=-3;k<=3;k++){const j=b+k;if(j>=0&&j<n)H[j]=Math.min(CAP,H[j]+(k===0?.9:.5/(Math.abs(k)+.5)))}landed=true;break}}
-   if(landed||f.y>hh+5||f.x>w+10)Object.assign(f,mk(true));
-   g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fill()}
-  if(gust>0)gust--;
-  g.fillStyle='rgba(248,250,255,.96)';
-  for(const o of R){const H=M.get(o.e);if(!H)continue;const r=o.r,n=H.length;
-   for(let i=0;i<n;i++){const v=H[i];if(v<=0)continue;const a=((H[i-1]||0)+v*2+(H[i+1]||0))/4;
-    H[i]=Math.max(0,v*(gust>0?.97:.9996)-(gust>0?.03:.004));g.fillRect(r.left+i*BIN,r.top-a,BIN+.5,a+.5)}}
- })(0);
+ const F=Array.from({length:Math.min(80,Math.round(innerWidth/8))},()=>mk(false));
+ (function fr(){requestAnimationFrame(fr);g.clearRect(0,0,w,hh);if(!on||document.hidden)return;g.fillStyle='rgba(255,255,255,.85)';
+  for(const f of F){f.p+=.02;f.x+=Math.sin(f.p)*.35+.1;f.y+=f.v+f.r*.25;if(f.y>hh+5||f.x>w+10)Object.assign(f,mk(true));g.beginPath();g.arc(f.x,f.y,f.r,0,6.283);g.fill()}})();
 })();
 // --- старт
 async function route(){AUD.pause();playing=false;srcStop();const p=location.hash.split('/');if(p[1]==='g')game(p[2]);else if(p[1]==='admin')admin();else home()}
 (async()=>{if(CFG.URL.startsWith('ВСТАВЬТЕ')){$app.textContent='Не заполнен config.js';return}
  ses=(await sb.auth.getSession()).data.session;
+ if(ses)await sb.rpc('claim_admin');
  if(ses)adm=!!(await sb.from('admins').select('user_id').eq('user_id',ses.user.id)).data?.length;
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
  addEventListener('hashchange',route);route()})();
 </script></body></html>
